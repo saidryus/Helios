@@ -91,13 +91,14 @@ export default function Login() {
           overflow: "hidden",
         }}>
           <img
-            src="/helioslogo2.png"
+            src="/helios-eye.png"
             alt=""
             style={{
               width: "100%",
               height: "100%",
-              objectFit: "cover",
-              objectPosition: "center top",
+              objectFit: "contain",
+              objectPosition: "center center",
+              opacity: 0.9,
               display: "block",
             }}
           />
