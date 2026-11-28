@@ -10,6 +10,10 @@ const WorkoutSetSchema = new mongoose.Schema({
   weight:       { type: Number, default: null },
   unit:         { type: String, enum: ["kg", "lbs"], default: "kg" },
   notes:        { type: String, default: "" },
+  // Client-generated id makes retries and offline sync idempotent.
+  clientId:     { type: String, default: null },
 }, { timestamps: true });
+
+WorkoutSetSchema.index({ clientId: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model("WorkoutSet", WorkoutSetSchema);

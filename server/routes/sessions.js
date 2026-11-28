@@ -73,8 +73,8 @@ router.get("/:sessionId/sets", auth, async (req, res) => {
 // POST /api/sessions/:sessionId/sets
 router.post("/:sessionId/sets", auth, async (req, res) => {
   try {
-    const { exerciseId, exerciseName, setNumber, reps, weight, unit, notes } = req.body;
-    const set = new WorkoutSet({
+    const { exerciseId, exerciseName, setNumber, reps, weight, unit, notes, clientId } = req.body;
+    const fields = {
       user: req.user.id,
       session: req.params.sessionId,
       exerciseId: exerciseId || null,
@@ -84,8 +84,17 @@ router.post("/:sessionId/sets", auth, async (req, res) => {
       weight: weight ?? null,
       unit: unit || "kg",
       notes: notes || "",
-    });
-    await set.save();
+    };
+
+    // A clientId makes logging a set safe to retry (backgrounding, offline sync,
+    // double-taps) without creating duplicate sets.
+    const set = clientId
+      ? await WorkoutSet.findOneAndUpdate(
+          { user: req.user.id, clientId },
+          { $set: { ...fields, clientId } },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        )
+      : await new WorkoutSet(fields).save();
     res.status(201).json(set);
   } catch (err) { res.status(500).json({ msg: err.message }); }
 });

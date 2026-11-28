@@ -1,5 +1,7 @@
-﻿import React, { useState, useEffect, useCallback } from "react";
+﻿import React, { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
+import { useAuth } from "../context/AuthContext";
+import { userKey, usePersistentState, useLifecycle, useEndTimestamp, writeJSON } from "../utils/persistence";
 
 const DAYS = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
 const DAY_SHORT = { monday:"MON", tuesday:"TUE", wednesday:"WED", thursday:"THU", friday:"FRI", saturday:"SAT", sunday:"SUN" };
@@ -150,15 +152,37 @@ function RoutineTab() {
 }
 
 // ── Session Tab ────────────────────────────────────────────────────────────
-function SessionTab() {
-  const [date, setDate] = useState(todayStr());
+function SessionTab({ user }) {
+  const stateKey = userKey(user, "workout.session");
+  const emptyState = () => ({
+    date: todayStr(),
+    sessionId: null,
+    activeExercise: null,
+    inputs: {},
+    rest: null,
+    startedAt: null,
+    completed: false,
+    pendingSets: [],
+  });
+
+  const [saved, setSaved] = usePersistentState(stateKey, emptyState());
+  const [date, setDate] = useState(saved.date || todayStr());
   const [session, setSession] = useState(null);
   const [routine, setRoutine] = useState([]);
-  const [sets, setSets] = useState([]); // all sets for this session
-  const [lastSets, setLastSets] = useState({}); // exerciseName → [sets]
+  const [sets, setSets] = useState([]);
+  const [lastSets, setLastSets] = useState({});
   const [msg, setMsg] = useState("");
-  // Inline set input state: { [exerciseName]: { reps, weight, unit } }
-  const [inputs, setInputs] = useState({});
+  const [inputs, setInputs] = useState(saved.inputs || {});
+
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const pendingRef = useRef(new Set());
+  const flushRef = useRef(false);
+  const exerciseRefs = useRef({});
+  const restoredRef = useRef(false);
+
+  const patch = (data) => setSaved(prev => ({ ...prev, ...data }));
+  const restRemaining = useEndTimestamp(saved.rest?.endAt || 0);
 
   const day = (() => {
     const d = new Date(date + "T00:00:00").getDay();
@@ -166,26 +190,61 @@ function SessionTab() {
   })();
 
   const flash = (m) => { setMsg(m); setTimeout(() => setMsg(""), 2000); };
+  const mmss = (ms) => {
+    const total = Math.ceil(Math.max(0, ms) / 1000);
+    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  };
 
   const loadRoutine = useCallback(async () => {
     const res = await axios.get(`/api/workouts?day=${day}`);
     setRoutine(res.data);
   }, [day]);
 
-  const loadSession = useCallback(async () => {
-    const res = await axios.get(`/api/sessions?date=${date}`);
-    setSession(res.data);
-    if (res.data) {
-      const setsRes = await axios.get(`/api/sessions/${res.data._id}/sets`);
-      setSets(setsRes.data);
-    } else {
-      setSets([]);
-    }
+  const loadSession = useCallback(async (targetDate = date) => {
+    try {
+      const res = await axios.get(`/api/sessions?date=${targetDate}`);
+      const current = res.data;
+      setSession(current);
+      if (!current) {
+        setSets([]);
+        patch({ sessionId: null, completed: false });
+        return;
+      }
+      const setsRes = await axios.get(`/api/sessions/${current._id}/sets`);
+      const remote = setsRes.data;
+      const pending = (savedRef.current.pendingSets || []).filter(p => p.session === current._id);
+      const merged = [...remote, ...pending.filter(p => !remote.some(r => r.clientId === p.clientId))];
+      setSets(merged);
+      if (current.completed) {
+        patch({ date: targetDate, sessionId: current._id, completed: true, rest: null, activeExercise: null });
+      } else {
+        patch({ date: targetDate, sessionId: current._id, completed: false });
+      }
+    } catch { /* keep local state if offline */ }
   }, [date]);
 
-  useEffect(() => { loadRoutine(); loadSession(); }, [loadRoutine, loadSession]);
+  // Restore the persisted date once, before the first network load.
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    if (saved.date && saved.date !== date) setDate(saved.date);
+  }, []);
 
-  // Load last session's sets for each exercise in routine
+  useEffect(() => { loadRoutine(); }, [loadRoutine]);
+  useEffect(() => { loadSession(date); }, [date, loadSession]);
+
+  // Keep pending (not-yet-synced) sets available across reloads.
+  useEffect(() => {
+    const pending = sets.filter(s => s.pending).map(s => ({
+      clientId: s.clientId, session: s.session, exerciseId: s.exerciseId,
+      exerciseName: s.exerciseName, setNumber: s.setNumber,
+      reps: s.reps, weight: s.weight, unit: s.unit, notes: s.notes,
+    }));
+    if (JSON.stringify(pending) !== JSON.stringify(saved.pendingSets || [])) patch({ pendingSets: pending });
+  }, [sets]);
+
+  useEffect(() => { patch({ inputs }); }, [inputs]);
+
   useEffect(() => {
     if (!routine.length) return;
     routine.forEach(async (w) => {
@@ -196,71 +255,143 @@ function SessionTab() {
     });
   }, [routine]);
 
-  // Auto-fill weight from last session when lastSets loads
   useEffect(() => {
     if (!Object.keys(lastSets).length) return;
     setInputs(prev => {
       const updated = { ...prev };
       Object.entries(lastSets).forEach(([exerciseName, ls]) => {
-        if (!ls.length) return;
-        // Use the most common weight from last session as default
+        if (!ls.length || updated[exerciseName]?.weight) return;
         const weights = ls.map(s => s.weight).filter(Boolean);
         if (!weights.length) return;
-        const lastWeight = weights[weights.length - 1]; // last set's weight
-        const lastUnit = ls[ls.length - 1]?.unit || "kg";
-        // Only pre-fill if input hasn't been touched yet
-        if (!updated[exerciseName]?.weight) {
-          updated[exerciseName] = { reps: "", weight: String(lastWeight), unit: lastUnit };
-        }
+        updated[exerciseName] = {
+          reps: "",
+          weight: String(weights[weights.length - 1]),
+          unit: ls[ls.length - 1]?.unit || "kg",
+        };
       });
       return updated;
     });
   }, [lastSets]);
 
+  // Bring the resting exercise back into view after a reload or background return.
+  useEffect(() => {
+    const name = saved.activeExercise;
+    if (!name || session?.completed) return;
+    const el = exerciseRefs.current[name];
+    if (el?.scrollIntoView) el.scrollIntoView({ block: "center" });
+  }, [saved.activeExercise, routine, session?.completed]);
+
   const ensureSession = async () => {
     if (session) return session;
+    if (savedRef.current.sessionId && savedRef.current.date === date) {
+      return { _id: savedRef.current.sessionId };
+    }
     const res = await axios.post("/api/sessions", { date, dayName: day, completed: false });
     setSession(res.data);
+    patch({ sessionId: res.data._id, completed: false });
     return res.data;
   };
 
+  const flushPending = useCallback(async () => {
+    if (flushRef.current) return;
+    const pending = (savedRef.current.pendingSets || []).slice();
+    if (!pending.length) return;
+    flushRef.current = true;
+    for (const s of pending) {
+      try {
+        const res = await axios.post(`/api/sessions/${s.session}/sets`, {
+          exerciseId: s.exerciseId, exerciseName: s.exerciseName, setNumber: s.setNumber,
+          reps: s.reps, weight: s.weight, unit: s.unit, notes: s.notes, clientId: s.clientId,
+        });
+        setSets(prev => prev.map(x => x.clientId === s.clientId ? res.data : x));
+      } catch { /* try again next time */ }
+    }
+    flushRef.current = false;
+  }, []);
+
+  useLifecycle({
+    onHide: () => writeJSON(stateKey, savedRef.current),
+    onShow: () => {
+      if (savedRef.current.sessionId && !savedRef.current.completed) loadSession(savedRef.current.date || date);
+      flushPending();
+    },
+  });
+  useEffect(() => {
+    window.addEventListener("online", flushPending);
+    return () => window.removeEventListener("online", flushPending);
+  }, [flushPending]);
+
   const addSet = async (exercise) => {
+    if (pendingRef.current.has(exercise.name)) return;
     const inp = inputs[exercise.name] || { reps: "", weight: "", unit: "kg" };
     if (!inp.reps && !inp.weight) return;
-    const sess = await ensureSession();
-    const exerciseSets = sets.filter(s => s.exerciseName === exercise.name);
-    const setNumber = exerciseSets.length + 1;
-    const res = await axios.post(`/api/sessions/${sess._id}/sets`, {
-      exerciseId: exercise._id,
-      exerciseName: exercise.name,
-      setNumber,
-      reps: inp.reps ? +inp.reps : null,
-      weight: inp.weight ? +inp.weight : null,
-      unit: inp.unit || "kg",
-    });
-    setSets(prev => [...prev, res.data]);
-    // Keep weight, clear reps for next set
-    setInputs(prev => ({ ...prev, [exercise.name]: { ...inp, reps: "" } }));
-    flash(`Set ${setNumber} logged.`);
+    pendingRef.current.add(exercise.name);
+
+    try {
+      const sess = await ensureSession();
+      const exerciseSets = sets.filter(s => s.exerciseName === exercise.name);
+      const setNumber = exerciseSets.length + 1;
+      const clientId = `${sess._id}:${exercise.name}:${setNumber}`;
+      const optimistic = {
+        _id: clientId, clientId, session: sess._id,
+        exerciseId: exercise._id, exerciseName: exercise.name, setNumber,
+        reps: inp.reps ? +inp.reps : null,
+        weight: inp.weight ? +inp.weight : null,
+        unit: inp.unit || "kg",
+        pending: true,
+      };
+      setSets(prev => {
+        if (prev.some(s => s.clientId === clientId)) return prev;
+        return [...prev, optimistic];
+      });
+      patch({
+        sessionId: sess._id,
+        activeExercise: exercise.name,
+        startedAt: savedRef.current.startedAt || new Date().toISOString(),
+        completed: false,
+      });
+      setInputs(prev => ({ ...prev, [exercise.name]: { ...inp, reps: "" } }));
+
+      try {
+        const res = await axios.post(`/api/sessions/${sess._id}/sets`, {
+          exerciseId: exercise._id, exerciseName: exercise.name, setNumber,
+          reps: optimistic.reps, weight: optimistic.weight, unit: optimistic.unit, clientId,
+        });
+        setSets(prev => prev.map(s => s.clientId === clientId ? res.data : s));
+      } catch { /* stays pending in localStorage until online */ }
+      flash(`Set ${setNumber} logged.`);
+    } finally {
+      pendingRef.current.delete(exercise.name);
+    }
   };
 
   const deleteSet = async (setId) => {
-    await axios.delete(`/api/sessions/${session._id}/sets/${setId}`);
+    const target = sets.find(s => s._id === setId);
     setSets(prev => prev.filter(s => s._id !== setId));
+    if (!target?.pending && session) {
+      try { await axios.delete(`/api/sessions/${session._id}/sets/${setId}`); } catch {}
+    }
   };
 
   const finishSession = async () => {
     if (!session) return;
-    await axios.put(`/api/sessions/${session._id}`, { completed: true });
+    try { await axios.put(`/api/sessions/${session._id}`, { completed: true }); } catch {}
     setSession(s => ({ ...s, completed: true }));
+    patch({ completed: true, rest: null, activeExercise: null, pendingSets: [] });
     flash("Session complete!");
   };
 
   const setInp = (exerciseName, k, v) => {
-    setInputs(prev => ({ ...prev, [exerciseName]: { ...(prev[exerciseName] || { reps: "", weight: "", unit: "kg" }), [k]: v } }));
+    setInputs(prev => ({
+      ...prev,
+      [exerciseName]: { ...(prev[exerciseName] || { reps: "", weight: "", unit: "kg" }), [k]: v },
+    }));
   };
 
-  // Best set comparison
+  const startRest = (minutes) => {
+    patch({ rest: { endAt: Date.now() + minutes * 60000, minutes } });
+  };
+
   const bestSet = (exerciseName) => {
     const exSets = sets.filter(s => s.exerciseName === exerciseName && s.weight);
     if (!exSets.length) return null;
@@ -279,12 +410,28 @@ function SessionTab() {
       {/* Date selector */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "12px 0 8px", flexWrap: "wrap" }}>
         <button className="dim-btn" style={{ fontSize: 13, padding: "2px 10px" }}
-          onClick={() => { const d = new Date(date); d.setDate(d.getDate()-1); setDate(d.toISOString().split("T")[0]); }}>{"<"}</button>
-        <input type="date" value={date} onChange={e => setDate(e.target.value)} style={{ width: "auto", fontSize: 13 }} />
+          onClick={() => { const d = new Date(date); d.setDate(d.getDate()-1); const next = d.toISOString().split("T")[0]; setDate(next); patch({ date: next }); }}>{"<"}</button>
+        <input type="date" value={date} onChange={e => { setDate(e.target.value); patch({ date: e.target.value }); }} style={{ width: "auto", fontSize: 13 }} />
         <button className="dim-btn" style={{ fontSize: 13, padding: "2px 10px", opacity: date >= todayStr() ? 0.3 : 1 }}
-          onClick={() => { if (date >= todayStr()) return; const d = new Date(date); d.setDate(d.getDate()+1); setDate(d.toISOString().split("T")[0]); }}>{">"}</button>
+          onClick={() => { if (date >= todayStr()) return; const d = new Date(date); d.setDate(d.getDate()+1); const next = d.toISOString().split("T")[0]; setDate(next); patch({ date: next }); }}>{">"}</button>
         <span style={{ color: "var(--dim)", fontSize: 12, letterSpacing: 2 }}>{day.toUpperCase()}</span>
         {session?.completed && <span style={{ color: "var(--accent)", fontSize: 12, letterSpacing: 1 }}>✓ COMPLETED</span>}
+      </div>
+
+      {/* Rest timer — absolute timestamp, survives suspension and reload */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+        <span style={{ color: "var(--text)", opacity: 0.7, fontSize: 12, letterSpacing: 2 }}>REST</span>
+        {[2, 3, 5].map(m => (
+          <button key={m} className="dim-btn" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => startRest(m)}>{m}M</button>
+        ))}
+        {saved.rest && (
+          <>
+            <span style={{ color: restRemaining > 0 ? "var(--accent2)" : "var(--dim)", fontSize: 15, letterSpacing: 2 }}>
+              {restRemaining > 0 ? mmss(restRemaining) : "READY"}
+            </span>
+            <button className="dim-btn" style={{ fontSize: 11, padding: "2px 8px" }} onClick={() => patch({ rest: null })}>CLEAR</button>
+          </>
+        )}
       </div>
 
       {msg && <div className="msg-ok" style={{ marginBottom: 8 }}>{msg}</div>}
@@ -303,19 +450,24 @@ function SessionTab() {
         const progress = best && lastBest
           ? parseFloat((best.weight - lastBest.weight).toFixed(1))
           : null;
+        const isActive = !session?.completed && saved.activeExercise === exercise.name;
 
         return (
-          <div key={exercise._id} className="panel" style={{ marginBottom: 10 }}>
+          <div key={exercise._id} className="panel" style={{ marginBottom: 10 }}
+            ref={el => { exerciseRefs.current[exercise.name] = el; }}>
             {/* Exercise header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, cursor: "pointer" }}
+              onClick={() => !session?.completed && patch({ activeExercise: exercise.name })} title="Set as current exercise">
               <div>
-                <div style={{ fontSize: 15, color: "var(--text)" }}>{exercise.name}</div>
+                <div style={{ fontSize: 15, color: "var(--text)" }}>
+                  {exercise.name}
+                  {isActive && <span style={{ color: "var(--accent)", fontSize: 11, marginLeft: 8 }}>ACTIVE</span>}
+                </div>
                 <div style={{ fontSize: 12, color: "var(--dim)", opacity: 0.7 }}>
                   {exercise.sets ? `${exercise.sets} sets` : ""}
                   {exercise.notes ? <span style={{ marginLeft: 8 }}>{exercise.notes}</span> : null}
                 </div>
               </div>
-              {/* Progressive overload indicator vs last session */}
               {progress !== null && (
                 <span style={{
                   fontSize: 12,
@@ -328,7 +480,6 @@ function SessionTab() {
               )}
             </div>
 
-            {/* Previous session reference */}
             {lastSets[exercise.name]?.length > 0 && (
               <div style={{ color: "var(--dim)", fontSize: 11, marginBottom: 8, letterSpacing: 0.5, opacity: 0.7 }}>
                 LAST: {lastSets[exercise.name].map(s =>
@@ -337,7 +488,6 @@ function SessionTab() {
               </div>
             )}
 
-            {/* Logged sets */}
             {exSets.map((s, idx) => {
               const lastS = (lastSets[exercise.name] || [])[idx];
               const wDiff = s.weight && lastS?.weight ? parseFloat((s.weight - lastS.weight).toFixed(1)) : null;
@@ -353,22 +503,14 @@ function SessionTab() {
                     {s.weight ? `${s.weight}${s.unit}` : "—"}
                     {s.reps ? ` × ${s.reps}` : ""}
                   </span>
-                  {/* Per-set arrows */}
+                  {s.pending && <span style={{ color: "var(--dim)", fontSize: 10 }}>QUEUED</span>}
                   {wDiff !== null && (
-                    <span style={{
-                      fontSize: 11,
-                      color: wDiff > 0 ? "var(--accent)" : wDiff < 0 ? "var(--error)" : "var(--dim)",
-                      opacity: 0.9,
-                    }}>
+                    <span style={{ fontSize: 11, color: wDiff > 0 ? "var(--accent)" : wDiff < 0 ? "var(--error)" : "var(--dim)", opacity: 0.9 }}>
                       {wDiff > 0 ? `▲${wDiff}kg` : wDiff < 0 ? `▼${Math.abs(wDiff)}kg` : "="}
                     </span>
                   )}
                   {rDiff !== null && (
-                    <span style={{
-                      fontSize: 11,
-                      color: rDiff > 0 ? "var(--accent)" : rDiff < 0 ? "var(--error)" : "var(--dim)",
-                      opacity: 0.9,
-                    }}>
+                    <span style={{ fontSize: 11, color: rDiff > 0 ? "var(--accent)" : rDiff < 0 ? "var(--error)" : "var(--dim)", opacity: 0.9 }}>
                       {rDiff > 0 ? `▲${rDiff}r` : rDiff < 0 ? `▼${Math.abs(rDiff)}r` : "=r"}
                     </span>
                   )}
@@ -378,36 +520,28 @@ function SessionTab() {
               );
             })}
 
-            {/* Add set input */}
             {!session?.completed && (
               <div style={{ display: "flex", gap: 6, marginTop: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <input
-                  type="number" step="0.5" placeholder="weight" value={inp.weight}
+                <input type="number" step="0.5" placeholder="weight" value={inp.weight}
                   onChange={e => setInp(exercise.name, "weight", e.target.value)}
                   style={{ width: 80 }}
-                  onKeyDown={e => e.key === "Enter" && addSet(exercise)}
-                />
-                <select value={inp.unit} onChange={e => setInp(exercise.name, "unit", e.target.value)}
-                  style={{ width: 60 }}>
+                  onKeyDown={e => e.key === "Enter" && addSet(exercise)} />
+                <select value={inp.unit} onChange={e => setInp(exercise.name, "unit", e.target.value)} style={{ width: 60 }}>
                   <option value="kg">kg</option>
                   <option value="lbs">lbs</option>
                 </select>
                 <span style={{ color: "var(--dim)", fontSize: 12 }}>×</span>
-                <input
-                  type="number" placeholder="reps" value={inp.reps}
+                <input type="number" placeholder="reps" value={inp.reps}
                   onChange={e => setInp(exercise.name, "reps", e.target.value)}
                   style={{ width: 60 }}
-                  onKeyDown={e => e.key === "Enter" && addSet(exercise)}
-                />
-                <button className="dim-btn" style={{ fontSize: 12, padding: "3px 12px" }}
-                  onClick={() => addSet(exercise)}>+ SET</button>
+                  onKeyDown={e => e.key === "Enter" && addSet(exercise)} />
+                <button className="dim-btn" style={{ fontSize: 12, padding: "3px 12px" }} onClick={() => addSet(exercise)}>+ SET</button>
               </div>
             )}
           </div>
         );
       })}
 
-      {/* Finish session */}
       {routine.length > 0 && sets.length > 0 && !session?.completed && (
         <button onClick={finishSession} style={{ width: "100%", marginTop: 4, letterSpacing: 3 }}>
           [ FINISH SESSION ]
@@ -547,7 +681,8 @@ function HistoryTab() {
 
 // ── Main Component ─────────────────────────────────────────────────────────
 export default function WorkoutList() {
-  const [tab, setTab] = useState("session");
+  const { user } = useAuth();
+  const [tab, setTab] = usePersistentState(userKey(user, "workout.tab"), "session");
 
   return (
     <div>
@@ -556,7 +691,7 @@ export default function WorkoutList() {
         <button className={tab === "routine" ? "active" : ""} onClick={() => setTab("routine")}>ROUTINE</button>
         <button className={tab === "history" ? "active" : ""} onClick={() => setTab("history")}>HISTORY</button>
       </div>
-      {tab === "session" && <SessionTab />}
+      {tab === "session" && <SessionTab user={user} />}
       {tab === "routine" && <RoutineTab />}
       {tab === "history" && <HistoryTab />}
     </div>

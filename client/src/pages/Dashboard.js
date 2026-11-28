@@ -1,16 +1,18 @@
-﻿import React, { useState } from "react";
+﻿import React from "react";
 import { useAuth } from "../context/AuthContext";
 import FoodTracker from "../components/FoodTracker";
 import WeightTracker from "../components/WeightTracker";
 import StepTracker from "../components/StepTracker";
 import WorkoutList from "../components/WorkoutList";
 import Settings from "../components/Settings";
+import { userKey, usePersistentState, clearUserState } from "../utils/persistence";
 
 const TABS = ["FOOD", "WEIGHT", "STEPS", "WORKOUTS", "SETTINGS"];
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
-  const [tab, setTab] = useState("FOOD");
+  const [tab, setTab] = usePersistentState(userKey(user, "ui.tab"), "FOOD");
+  const doLogout = () => { clearUserState(user); logout(); };
 
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
@@ -37,7 +39,7 @@ export default function Dashboard() {
               USER: <span style={{ color: "var(--accent2)" }}>{user?.username}</span>
             </div>
             <div style={{ color: "var(--text)", opacity: 0.7, fontSize: 12, marginTop: 2 }}>{dateStr}</div>
-            <button className="dim-btn" style={{ marginTop: 6, fontSize: 9, padding: "2px 8px", letterSpacing: 2 }} onClick={logout}>
+            <button className="dim-btn" style={{ marginTop: 6, fontSize: 9, padding: "2px 8px", letterSpacing: 2 }} onClick={doLogout}>
               [LOGOUT]
             </button>
           </div>
