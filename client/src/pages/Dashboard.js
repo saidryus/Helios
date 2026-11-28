@@ -21,33 +21,12 @@ export default function Dashboard() {
       <div style={{ borderBottom: "1px dashed var(--border)", marginBottom: 14, paddingBottom: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  display: "inline-block",
-                  width: 40,
-                  height: 40,
-                  flexShrink: 0,
-                  background: "var(--accent2)",
-                  WebkitMaskImage: "url(/helios-eye.png)",
-                  maskImage: "url(/helios-eye.png)",
-                  WebkitMaskSize: "contain",
-                  maskSize: "contain",
-                  WebkitMaskRepeat: "no-repeat",
-                  maskRepeat: "no-repeat",
-                  WebkitMaskPosition: "center",
-                  maskPosition: "center",
-                  filter: "drop-shadow(0 0 6px var(--glow))",
-                }}
-              />
-              <div style={{
-                color: "var(--accent2)", fontSize: 24, letterSpacing: 8,
-                textShadow: "0 0 10px rgba(255,184,0,1), 0 0 24px rgba(255,184,0,0.6), 0 0 48px rgba(255,184,0,0.3)",
-                fontFamily: "var(--font)",
-              }}>
-                HELIOS
-              </div>
+            <div style={{
+              color: "var(--accent2)", fontSize: 28, letterSpacing: 8,
+              textShadow: "0 0 10px rgba(255,184,0,1), 0 0 24px rgba(255,184,0,0.6), 0 0 48px rgba(255,184,0,0.3)",
+              fontFamily: "var(--font)",
+            }}>
+              HELIOS
             </div>
             <div style={{ color: "var(--text)", opacity: 0.7, fontSize: 12, letterSpacing: 3, marginTop: 2, textShadow: "none" }}>
               HELIOS // FITNESS OS
