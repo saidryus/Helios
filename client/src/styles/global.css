@@ -565,3 +565,42 @@ button, input, select { touch-action: manipulation; }
     /* stays visible on mobile — shows compact calories only */
   }
 }
+/* ── Display settings: glow + CRT curve ── */
+html[data-glow="off"] *, html[data-glow="off"] *::before, html[data-glow="off"] *::after {
+  text-shadow: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+html[data-glow="off"] *:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html[data-crt="on"] body::before {
+  opacity: 0.9;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.04) 0,
+    rgba(0, 0, 0, 0.04) 1px,
+    rgba(0, 0, 0, 0.24) 2px,
+    rgba(0, 0, 0, 0.24) 4px
+  );
+}
+html[data-crt="on"] body::after {
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.78) 100%);
+}
+html[data-crt="on"] #root { padding: 6px 2px; }
+html[data-crt="on"] .terminal {
+  position: relative;
+  border-radius: 20px;
+  transform: perspective(900px) rotateX(1.4deg) scale(1.012);
+  transform-origin: center 12%;
+}
+html[data-crt="on"] .terminal::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  pointer-events: none;
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65);
+}

@@ -25,6 +25,10 @@ const UserSchema = new mongoose.Schema({
     dimmer:   { type: String, default: "#2a2208" },
     border:   { type: String, default: "#3a3010" },
   },
+  display: {
+    glow: { type: Boolean, default: true },
+    crt:  { type: Boolean, default: false },
+  },
   onboardingComplete: { type: Boolean, default: false },
   weekTrackingStart: { type: String, default: null }
 }, { timestamps: true });

@@ -13,6 +13,12 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const applyDisplay = (display) => {
+    const r = document.documentElement;
+    r.setAttribute("data-glow", display?.glow === false ? "off" : "on");
+    r.setAttribute("data-crt", display?.crt ? "on" : "off");
+  };
+
   const applyTheme = (theme) => {
     if (!theme) return;
     const r = document.documentElement;
@@ -33,7 +39,7 @@ export const AuthProvider = ({ children }) => {
     if (token) {
       axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
       axios.get("/api/user/me")
-        .then(res => { setUser(res.data); applyTheme(res.data.theme); })
+        .then(res => { setUser(res.data); applyTheme(res.data.theme); applyDisplay(res.data.display); })
         .catch(() => logout())
         .finally(() => setLoading(false));
     } else {
@@ -48,6 +54,7 @@ export const AuthProvider = ({ children }) => {
     setToken(res.data.token);
     setUser(res.data.user);
     applyTheme(res.data.user.theme);
+    applyDisplay(res.data.user.display);
     return res.data;
   };
 
@@ -56,17 +63,19 @@ export const AuthProvider = ({ children }) => {
     delete axios.defaults.headers.common["Authorization"];
     setToken(null);
     setUser(null);
+    applyDisplay({ glow: true, crt: false });
   };
 
   const refreshUser = async () => {
     const res = await axios.get("/api/user/me");
     setUser(res.data);
     applyTheme(res.data.theme);
+    applyDisplay(res.data.display);
     return res.data;
   };
 
   return (
-    <AuthContext.Provider value={{ token, user, loading, login, logout, refreshUser, applyTheme }}>
+    <AuthContext.Provider value={{ token, user, loading, login, logout, refreshUser, applyTheme, applyDisplay }}>
       {children}
     </AuthContext.Provider>
   );

@@ -66,6 +66,11 @@ export default function Settings() {
     user?.theme || PRESETS[0]
   );
 
+  const [display, setDisplay] = useState({
+    glow: user?.display?.glow ?? true,
+    crt: user?.display?.crt ?? false,
+  });
+
   const [tdeeForm, setTdeeForm] = useState({
     age: user?.tdeeData?.age || "",
     sex: user?.tdeeData?.sex || "male",
@@ -98,6 +103,14 @@ export default function Settings() {
     } catch (err) { flash("Error: " + (err.response?.data?.msg || err.message)); }
   };
 
+  const saveDisplay = async () => {
+    try {
+      await axios.put("/api/user/settings", display);
+      await refreshUser();
+      flash("Display updated.");
+    } catch (err) { flash("Error: " + (err.response?.data?.msg || err.message)); }
+  };
+
   const recalcTDEE = async () => {
     try {
       const tdee = calcTDEE({
@@ -117,7 +130,7 @@ export default function Settings() {
   return (
     <div>
       <div className="nav">
-        {["diet", "tdee", "theme"].map(t => (
+        {["diet", "tdee", "theme", "display"].map(t => (
           <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
             {t.toUpperCase()}
           </button>
@@ -262,6 +275,37 @@ export default function Settings() {
           </div>
 
           <button style={{ marginTop: 12 }} onClick={saveTheme}>[ APPLY THEME ]</button>
+        </div>
+      )}
+
+      {tab === "display" && (
+        <div className="panel">
+          <div className="panel-title">TERMINAL DISPLAY</div>
+          <div style={{ color: "var(--text)", opacity: 0.65, fontSize: 12, marginBottom: 14, textShadow: "none" }}>
+            PHOSPHOR GLOW AND CURVED MONITOR DISTORTION
+          </div>
+
+          <div className="stat-row">
+            <span className="stat-label">Glow</span>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button className={display.glow ? "" : "dim-btn"} style={{ fontSize: 11, padding: "2px 10px" }}
+                onClick={() => setDisplay(d => ({ ...d, glow: true }))}>ON</button>
+              <button className={!display.glow ? "" : "dim-btn"} style={{ fontSize: 11, padding: "2px 10px" }}
+                onClick={() => setDisplay(d => ({ ...d, glow: false }))}>OFF</button>
+            </div>
+          </div>
+
+          <div className="stat-row" style={{ marginTop: 8 }}>
+            <span className="stat-label">CRT Curve</span>
+            <div style={{ display: "flex", gap: 4 }}>
+              <button className={display.crt ? "" : "dim-btn"} style={{ fontSize: 11, padding: "2px 10px" }}
+                onClick={() => setDisplay(d => ({ ...d, crt: true }))}>ON</button>
+              <button className={!display.crt ? "" : "dim-btn"} style={{ fontSize: 11, padding: "2px 10px" }}
+                onClick={() => setDisplay(d => ({ ...d, crt: false }))}>OFF</button>
+            </div>
+          </div>
+
+          <button style={{ marginTop: 14 }} onClick={saveDisplay}>[ APPLY DISPLAY ]</button>
         </div>
       )}
     </div>

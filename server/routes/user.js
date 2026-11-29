@@ -61,9 +61,11 @@ router.put('/theme', auth, async (req, res) => {
 // PUT /api/user/settings
 router.put('/settings', auth, async (req, res) => {
   try {
-    const { weekTrackingStart } = req.body;
+    const { weekTrackingStart, glow, crt } = req.body;
     const update = {};
     if (weekTrackingStart !== undefined) update.weekTrackingStart = weekTrackingStart;
+    if (glow !== undefined) update["display.glow"] = !!glow;
+    if (crt !== undefined) update["display.crt"] = !!crt;
     const user = await User.findByIdAndUpdate(req.user.id, update, { new: true }).select('-password');
     res.json(user);
   } catch (err) {
