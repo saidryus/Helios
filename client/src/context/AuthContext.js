@@ -31,8 +31,8 @@ export const AuthProvider = ({ children }) => {
     r.style.setProperty("--dim",         theme.dim);
     r.style.setProperty("--dimmer",      theme.dimmer   || theme.dim);
     r.style.setProperty("--border",      theme.border   || theme.dim);
-    r.style.setProperty("--glow",        `rgba(${hexToRgb(theme.accent)}, 0.38)`);
-    r.style.setProperty("--glow-strong", `rgba(${hexToRgb(theme.accent)}, 0.78)`);
+    r.style.setProperty("--glow",        `rgba(${hexToRgb(theme.accent)}, 0.15)`);
+    r.style.setProperty("--glow-strong", `rgba(${hexToRgb(theme.accent)}, 0.35)`);
   };
 
   useEffect(() => {
