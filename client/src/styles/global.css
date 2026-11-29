@@ -16,10 +16,10 @@
   --error:       #ff4422;
   --warn:        #ff8800;
   --info:        #44aaff;
-  --glow:        rgba(255, 184, 0, 0.18);
-  --glow-strong: rgba(255, 184, 0, 0.45);
-  --glow-text:   0 0 4px rgba(255,184,0,0.5);
-  --glow-accent: 0 0 6px rgba(255,184,0,0.8), 0 0 16px rgba(255,184,0,0.35);
+  --glow:        rgba(255, 184, 0, 0.38);
+  --glow-strong: rgba(255, 184, 0, 0.78);
+  --glow-text:   0 0 8px rgba(255,184,0,0.85), 0 0 18px rgba(255,184,0,0.35);
+  --glow-accent: 0 0 10px rgba(255,184,0,1), 0 0 28px rgba(255,184,0,0.6), 0 0 54px rgba(255,184,0,0.25);
   --font:        "VT323", "Share Tech Mono", "Courier New", monospace;
   --font-size:   16px;
   --radius:      2px;
@@ -603,4 +603,35 @@ html[data-crt="on"] .terminal::after {
   border-radius: 20px;
   pointer-events: none;
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.65);
+}
+/* ── Strong phosphor glow (can be disabled in Settings → Display) ── */
+html[data-glow="on"] .panel {
+  box-shadow: 0 0 20px var(--glow), inset 0 0 28px rgba(0, 0, 0, 0.35);
+}
+html[data-glow="on"] .panel:hover {
+  box-shadow: 0 0 34px var(--glow-strong), inset 0 0 28px rgba(0, 0, 0, 0.35);
+}
+html[data-glow="on"] button {
+  box-shadow: 0 0 12px var(--glow), inset 0 0 8px rgba(255, 255, 255, 0.06);
+}
+html[data-glow="on"] button:hover {
+  box-shadow: 0 0 26px var(--glow-strong), 0 0 50px var(--glow);
+}
+html[data-glow="on"] .nav button.active {
+  box-shadow: 0 0 20px var(--glow-strong), 0 0 40px var(--glow);
+}
+html[data-glow="on"] .progress-fill {
+  box-shadow: 0 0 16px var(--glow-strong), 0 0 32px var(--glow);
+}
+html[data-glow="on"] input:focus,
+html[data-glow="on"] select:focus,
+html[data-glow="on"] textarea:focus {
+  box-shadow: 0 0 0 1px var(--glow), 0 0 18px var(--glow-strong);
+}
+html[data-glow="on"] .panel-title,
+html[data-glow="on"] .stat-val.accent,
+html[data-glow="on"] .item-name,
+html[data-glow="on"] .tag.accent,
+html[data-glow="on"] .msg-ok {
+  text-shadow: var(--glow-accent);
 }
