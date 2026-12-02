@@ -6,7 +6,7 @@ import { userKey, usePersistentState, useLifecycle, useEndTimestamp, writeJSON }
 const DAYS = ["monday","tuesday","wednesday","thursday","friday","saturday","sunday"];
 const DAY_SHORT = { monday:"MON", tuesday:"TUE", wednesday:"WED", thursday:"THU", friday:"FRI", saturday:"SAT", sunday:"SUN" };
 const SUGGESTED_TAGS = ["chest","back","legs","shoulders","arms","triceps","biceps","core","glutes","cardio","fullbody"];
-const EMPTY_FORM = { name: "", sets: "", reps: "", notes: "", tags: [] };
+const EMPTY_FORM = { name: "", sets: "", reps: "", notes: "", tags: [], alternatives: [] };
 
 function todayName() {
   const d = new Date().getDay();
@@ -22,6 +22,7 @@ function RoutineTab() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [tagInput, setTagInput] = useState("");
+  const [altInput, setAltInput] = useState("");
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
@@ -34,6 +35,12 @@ function RoutineTab() {
   const sf = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const addTag = (t) => { const tr = t.trim().toLowerCase(); if (tr && !form.tags.includes(tr)) sf("tags", [...form.tags, tr]); setTagInput(""); };
   const removeTag = (t) => sf("tags", form.tags.filter(x => x !== t));
+  const addAlt = (t) => {
+    const tr = t.trim();
+    if (tr && !form.alternatives.some(a => a.toLowerCase() === tr.toLowerCase())) sf("alternatives", [...form.alternatives, tr]);
+    setAltInput("");
+  };
+  const removeAlt = (t) => sf("alternatives", form.alternatives.filter(x => x !== t));
 
   const save = async (e) => {
     e.preventDefault();
@@ -41,7 +48,7 @@ function RoutineTab() {
     const payload = { ...form, day: activeDay, sets: form.sets ? +form.sets : null, reps: form.reps ? form.reps.trim() : null };
     if (editing) await axios.put(`/api/workouts/${editing}`, payload);
     else await axios.post("/api/workouts", payload);
-    setForm(EMPTY_FORM); setTagInput(""); setEditing(null); setShowForm(false);
+    setForm(EMPTY_FORM); setTagInput(""); setAltInput(""); setEditing(null); setShowForm(false);
     setMsg("Saved."); setTimeout(() => setMsg(""), 2000);
     load();
   };
@@ -53,7 +60,7 @@ function RoutineTab() {
   };
 
   const startEdit = (w) => {
-    setForm({ name: w.name, sets: w.sets || "", reps: w.reps || "", notes: w.notes || "", tags: w.tags || [] });
+    setForm({ name: w.name, sets: w.sets || "", reps: w.reps || "", notes: w.notes || "", tags: w.tags || [], alternatives: w.alternatives || [] });
     setEditing(w._id); setShowForm(true);
   };
 
@@ -63,7 +70,7 @@ function RoutineTab() {
       <div className="nav" style={{ marginBottom: 0, marginTop: 8 }}>
         {DAYS.map(d => (
           <button key={d} className={activeDay === d ? "active" : ""}
-            onClick={() => { setActiveDay(d); setShowForm(false); setEditing(null); setForm(EMPTY_FORM); }}>
+            onClick={() => { setActiveDay(d); setShowForm(false); setEditing(null); setForm(EMPTY_FORM); setTagInput(""); setAltInput(""); }}>
             {DAY_SHORT[d]}
           </button>
         ))}
@@ -73,7 +80,7 @@ function RoutineTab() {
         <div className="panel-title" style={{ display: "flex", justifyContent: "space-between" }}>
           <span>{activeDay.toUpperCase()}</span>
           <button style={{ fontSize: 12, padding: "3px 10px" }}
-            onClick={() => { if (showForm && !editing) { setShowForm(false); setForm(EMPTY_FORM); } else { setShowForm(true); setEditing(null); setForm(EMPTY_FORM); } }}>
+            onClick={() => { if (showForm && !editing) { setShowForm(false); setForm(EMPTY_FORM); setTagInput(""); setAltInput(""); } else { setShowForm(true); setEditing(null); setForm(EMPTY_FORM); setTagInput(""); setAltInput(""); } }}>
             {showForm && !editing ? "CANCEL" : "+ ADD"}
           </button>
         </div>
@@ -111,9 +118,26 @@ function RoutineTab() {
                 <button type="button" className="dim-btn" onClick={() => addTag(tagInput)}>+ TAG</button>
               </div>
             </div>
+
+            <div style={{ marginBottom: 8 }}>
+              <div style={{ color: "var(--text)", opacity: 0.7, fontSize: 11, marginBottom: 4 }}>ALTERNATIVES:</div>
+              {form.alternatives.length > 0 && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 6 }}>
+                  {form.alternatives.map(a => (
+                    <button key={a} type="button" className="tag accent" style={{ cursor: "pointer" }} onClick={() => removeAlt(a)}>{a} X</button>
+                  ))}
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 6 }}>
+                <input value={altInput} onChange={e => setAltInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addAlt(altInput); } }}
+                  placeholder="alternative exercise..." style={{ flex: 1, fontSize: 12 }} />
+                <button type="button" className="dim-btn" onClick={() => addAlt(altInput)}>+ ALT</button>
+              </div>
+            </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button type="submit">[ {editing ? "UPDATE" : "SAVE"} ]</button>
-              <button type="button" className="dim-btn" onClick={() => { setShowForm(false); setEditing(null); setForm(EMPTY_FORM); }}>CANCEL</button>
+              <button type="button" className="dim-btn" onClick={() => { setShowForm(false); setEditing(null); setForm(EMPTY_FORM); setTagInput(""); setAltInput(""); }}>CANCEL</button>
             </div>
           </form>
         )}
@@ -136,6 +160,11 @@ function RoutineTab() {
                 {w.tags?.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 5 }}>
                     {w.tags.map(t => <span key={t} className="tag accent">{t}</span>)}
+                  </div>
+                )}
+                {w.alternatives?.length > 0 && (
+                  <div style={{ color: "var(--text)", opacity: 0.6, fontSize: 11, marginTop: 5 }}>
+                    ALT: {w.alternatives.join(" · ")}
                   </div>
                 )}
               </div>
@@ -173,6 +202,8 @@ function SessionTab({ user }) {
   const [lastSets, setLastSets] = useState({});
   const [msg, setMsg] = useState("");
   const [inputs, setInputs] = useState(saved.inputs || {});
+  const [altOverride, setAltOverride] = useState({});
+  const [altInput, setAltInput] = useState("");
 
   const savedRef = useRef(saved);
   savedRef.current = saved;
@@ -183,6 +214,18 @@ function SessionTab({ user }) {
 
   const patch = (data) => setSaved(prev => ({ ...prev, ...data }));
   const restRemaining = useEndTimestamp(saved.rest?.endAt || 0);
+
+  const getLogName = (exerciseName) => altOverride[exerciseName] || exerciseName;
+  const setLogAlt = (exerciseName, alt) => {
+    const t = (alt || "").trim();
+    if (t) setAltOverride(prev => ({ ...prev, [exerciseName]: t }));
+    setAltInput("");
+  };
+  const clearLogAlt = (exerciseName) => setAltOverride(prev => {
+    const next = { ...prev };
+    delete next[exerciseName];
+    return next;
+  });
 
   const day = (() => {
     const d = new Date(date + "T00:00:00").getDay();
@@ -323,18 +366,19 @@ function SessionTab({ user }) {
 
   const addSet = async (exercise) => {
     if (pendingRef.current.has(exercise.name)) return;
+    const logName = getLogName(exercise.name);
     const inp = inputs[exercise.name] || { reps: "", weight: "", unit: "kg" };
     if (!inp.reps && !inp.weight) return;
     pendingRef.current.add(exercise.name);
 
     try {
       const sess = await ensureSession();
-      const exerciseSets = sets.filter(s => s.exerciseName === exercise.name);
+      const exerciseSets = sets.filter(s => s.exerciseName === logName);
       const setNumber = exerciseSets.length + 1;
-      const clientId = `${sess._id}:${exercise.name}:${setNumber}`;
+      const clientId = `${sess._id}:${logName}:${setNumber}`;
       const optimistic = {
         _id: clientId, clientId, session: sess._id,
-        exerciseId: exercise._id, exerciseName: exercise.name, setNumber,
+        exerciseId: exercise._id, exerciseName: logName, setNumber,
         reps: inp.reps ? +inp.reps : null,
         weight: inp.weight ? +inp.weight : null,
         unit: inp.unit || "kg",
@@ -378,6 +422,7 @@ function SessionTab({ user }) {
     try { await axios.put(`/api/sessions/${session._id}`, { completed: true }); } catch {}
     setSession(s => ({ ...s, completed: true }));
     patch({ completed: true, rest: null, activeExercise: null, pendingSets: [] });
+    setAltOverride({});
     flash("Session complete!");
   };
 
@@ -443,10 +488,11 @@ function SessionTab({ user }) {
       )}
 
       {routine.map(exercise => {
-        const exSets = sets.filter(s => s.exerciseName === exercise.name);
+        const logName = getLogName(exercise.name);
+        const exSets = sets.filter(s => s.exerciseName === logName);
         const inp = inputs[exercise.name] || { reps: "", weight: "", unit: "kg" };
-        const best = bestSet(exercise.name);
-        const lastBest = lastBestSet(exercise.name);
+        const best = bestSet(logName);
+        const lastBest = lastBestSet(logName);
         const progress = best && lastBest
           ? parseFloat((best.weight - lastBest.weight).toFixed(1))
           : null;
@@ -462,6 +508,9 @@ function SessionTab({ user }) {
                 <div style={{ fontSize: 15, color: "var(--text)" }}>
                   {exercise.name}
                   {isActive && <span style={{ color: "var(--accent)", fontSize: 11, marginLeft: 8 }}>ACTIVE</span>}
+                  {altOverride[exercise.name] && (
+                    <span style={{ color: "var(--accent2)", fontSize: 11, marginLeft: 8 }}>ALT: {altOverride[exercise.name]}</span>
+                  )}
                 </div>
                 <div style={{ fontSize: 12, color: "var(--dim)", opacity: 0.7 }}>
                   {exercise.sets ? `${exercise.sets} sets` : ""}
@@ -536,6 +585,32 @@ function SessionTab({ user }) {
                   style={{ width: 60 }}
                   onKeyDown={e => e.key === "Enter" && addSet(exercise)} />
                 <button className="dim-btn" style={{ fontSize: 12, padding: "3px 12px" }} onClick={() => addSet(exercise)}>+ SET</button>
+              </div>
+            )}
+
+            {!session?.completed && (
+              <div style={{ display: "flex", gap: 6, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span style={{ color: "var(--dim)", fontSize: 11, letterSpacing: 1 }}>ALT:</span>
+                {(exercise.alternatives || []).map(a => {
+                  const active = (altOverride[exercise.name] || "").toLowerCase() === a.toLowerCase();
+                  return (
+                    <button key={a} type="button" className="dim-btn"
+                      style={{ fontSize: 10, padding: "2px 8px",
+                        color: active ? "var(--accent)" : undefined,
+                        borderColor: active ? "var(--accent)" : undefined,
+                        opacity: active ? 1 : 0.55 }}
+                      onClick={() => setLogAlt(exercise.name, a)}>
+                      {a}
+                    </button>
+                  );
+                })}
+                <input value={altInput} onChange={e => setAltInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); setLogAlt(exercise.name, altInput); } }}
+                  placeholder="or type alt..." style={{ width: 110, fontSize: 12 }} />
+                <button type="button" className="dim-btn" style={{ fontSize: 10, padding: "2px 8px" }} onClick={() => setLogAlt(exercise.name, altInput)}>+ ALT</button>
+                {altOverride[exercise.name] && (
+                  <button type="button" className="dim-btn" style={{ fontSize: 10, padding: "2px 8px" }} onClick={() => clearLogAlt(exercise.name)}>CLEAR</button>
+                )}
               </div>
             )}
           </div>

@@ -8,6 +8,7 @@ const WorkoutSchema = new mongoose.Schema({
   reps: { type: String, default: null },
   notes: { type: String, default: "" },
   tags: [{ type: String }],
+  alternatives: [{ type: String }],
 }, { timestamps: true });
 
 module.exports = mongoose.model("Workout", WorkoutSchema);
