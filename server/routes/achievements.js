@@ -8,15 +8,15 @@ const WorkoutSet = require("../models/WorkoutSet");
 
 // Achievement definitions
 const ACHIEVEMENTS = [
-  { key: "first_log",        label: "First Log",        desc: "Log your first food entry",                icon: "🍽️"  },
-  { key: "week_warrior",     label: "Week Warrior",     desc: "Log food 7 days in a row",                 icon: "📅"  },
-  { key: "month_logger",     label: "Consistent",       desc: "Log food for 30 days total",               icon: "📆"  },
-  { key: "first_steps",      label: "First Steps",      desc: "Log your first step count",                icon: "👟"  },
-  { key: "step_king",        label: "Step King",        desc: "Hit your step goal 7 days in a row",       icon: "🏃"  },
-  { key: "first_workout",    label: "First Session",    desc: "Complete your first workout session",      icon: "💪"  },
-  { key: "iron_will",        label: "Iron Will",        desc: "Complete 10 workout sessions",             icon: "🏋️"  },
-  { key: "heavy_lifter",     label: "Heavy Lifter",     desc: "Log a set of 100kg or more",               icon: "⚡"  },
-  { key: "triple_streak",    label: "Triple Threat",    desc: "Active logging, step, and workout streaks at once", icon: "🔥" },
+  { key: "first_log",        label: "First Log",        desc: "Log your first food entry",                icon: ">_"   },
+  { key: "week_warrior",     label: "Week Warrior",     desc: "Log food 7 days in a row",                 icon: "7x"   },
+  { key: "month_logger",     label: "Consistent",       desc: "Log food for 30 days total",               icon: "30d"  },
+  { key: "first_steps",      label: "First Steps",      desc: "Log your first step count",                icon: "->"   },
+  { key: "step_king",        label: "Step King",        desc: "Hit your step goal 7 days in a row",       icon: ">>>"  },
+  { key: "first_workout",    label: "First Session",    desc: "Complete your first workout session",      icon: "[1]"  },
+  { key: "iron_will",        label: "Iron Will",        desc: "Complete 10 workout sessions",             icon: "x10"  },
+  { key: "heavy_lifter",     label: "Heavy Lifter",     desc: "Log a set of 100kg or more",               icon: "100"  },
+  { key: "triple_streak",    label: "Triple Threat",    desc: "Active logging, step, and workout streaks at once", icon: "3x" },
 ];
 
 function today() { return new Date().toISOString().split("T")[0]; }

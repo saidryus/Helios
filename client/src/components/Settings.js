@@ -332,7 +332,11 @@ export default function Settings() {
                 boxShadow: a.unlocked ? "0 0 8px var(--glow)" : "none",
                 transition: "all 0.2s ease",
               }}>
-                <div style={{ fontSize: 20, marginBottom: 4 }}>{a.icon}</div>
+                <div style={{
+                  fontSize: 11, letterSpacing: 2, fontFamily: "var(--font)",
+                  color: a.unlocked ? "var(--accent)" : "var(--dim)",
+                  marginBottom: 4, opacity: a.unlocked ? 1 : 0.6,
+                }}>{a.icon}</div>
                 <div style={{
                   fontSize: 12, letterSpacing: 1,
                   color: a.unlocked ? "var(--accent2)" : "var(--text)",

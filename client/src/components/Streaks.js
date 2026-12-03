@@ -11,9 +11,9 @@ export default function Streaks() {
   if (!streaks) return null;
 
   const items = [
-    { label: "LOG",     value: streaks.loggingStreak,  icon: "📋" },
-    { label: "STEPS",   value: streaks.stepStreak,     icon: "👟" },
-    { label: "WORKOUT", value: streaks.workoutStreak,  icon: "💪" },
+    { label: "LOG",     value: streaks.loggingStreak,  icon: "[L]" },
+    { label: "STEPS",   value: streaks.stepStreak,     icon: "[S]" },
+    { label: "WORKOUT", value: streaks.workoutStreak,  icon: "[W]" },
   ];
 
   return (
@@ -27,7 +27,7 @@ export default function Streaks() {
           opacity: value > 0 ? 1 : 0.4,
           boxShadow: value > 0 ? "0 0 6px var(--glow)" : "none",
         }}>
-          <span style={{ fontSize: 13 }}>{icon}</span>
+          <span style={{ color: "var(--dim)", fontSize: 10, fontFamily: "var(--font)", letterSpacing: 1 }}>{icon}</span>
           <span style={{
             color: value > 0 ? "var(--accent2)" : "var(--dim)",
             fontSize: 13, letterSpacing: 1,
