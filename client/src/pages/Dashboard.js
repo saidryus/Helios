@@ -5,6 +5,7 @@ import WeightTracker from "../components/WeightTracker";
 import StepTracker from "../components/StepTracker";
 import WorkoutList from "../components/WorkoutList";
 import Settings from "../components/Settings";
+import Streaks from "../components/Streaks";
 import { userKey, usePersistentState, clearUserState } from "../utils/persistence";
 
 const TABS = ["FOOD", "WEIGHT", "STEPS", "WORKOUTS", "SETTINGS"];
@@ -46,6 +47,9 @@ export default function Dashboard() {
         </div>
         <div style={{ color: "var(--text)", opacity: 0.4, fontSize: 10, marginTop: 8, letterSpacing: 1 }}>
           {"- ".repeat(30)}
+        </div>
+        <div style={{ marginTop: 8 }}>
+          <Streaks />
         </div>
       </div>
 

@@ -15,6 +15,8 @@ app.use('/api/weight', require('./routes/weight'));
 app.use('/api/steps', require('./routes/steps'));
 app.use('/api/workouts', require('./routes/workouts'));
 app.use('/api/sessions', require('./routes/sessions'));
+app.use('/api/streaks', require('./routes/streaks'));
+app.use('/api/achievements', require('./routes/achievements'));
 app.use('/api/user', require('./routes/user'));
 app.use('/api/foodlog', require('./routes/foodlog'));
 app.use('/api/workoutburn', require('./routes/workoutburn'));

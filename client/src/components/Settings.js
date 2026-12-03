@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+﻿import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import { calcTDEE, calcCalorieTarget, calcProteinTarget, DIET_OPTIONS } from "../utils";
@@ -57,6 +57,15 @@ const PRESETS = [
 export default function Settings() {
   const { user, refreshUser, applyTheme } = useAuth();
   const [tab, setTab] = useState("diet");
+  const [achievements, setAchievements] = useState([]);
+
+  useEffect(() => {
+    if (tab === "achievements") {
+      // Check for new unlocks then fetch all
+      axios.post("/api/achievements/check").catch(() => {});
+      axios.get("/api/achievements").then(r => setAchievements(r.data)).catch(() => {});
+    }
+  }, [tab]);
   const [msg, setMsg] = useState("");
 
   const [dietMode, setDietMode] = useState(user?.dietMode || "maintenance");
@@ -130,7 +139,7 @@ export default function Settings() {
   return (
     <div>
       <div className="nav">
-        {["diet", "tdee", "theme", "display"].map(t => (
+        {["diet", "tdee", "theme", "display", "achievements"].map(t => (
           <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
             {t.toUpperCase()}
           </button>
@@ -306,6 +315,46 @@ export default function Settings() {
           </div>
 
           <button style={{ marginTop: 14 }} onClick={saveDisplay}>[ APPLY DISPLAY ]</button>
+        </div>
+      )}
+
+      {tab === "achievements" && (
+        <div className="panel">
+          <div className="panel-title">ACHIEVEMENTS</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            {achievements.map(a => (
+              <div key={a.key} style={{
+                border: `1px solid ${a.unlocked ? "var(--accent)" : "var(--border)"}`,
+                borderRadius: 3,
+                padding: "10px 12px",
+                background: a.unlocked ? "var(--surface2)" : "var(--surface)",
+                opacity: a.unlocked ? 1 : 0.4,
+                boxShadow: a.unlocked ? "0 0 8px var(--glow)" : "none",
+                transition: "all 0.2s ease",
+              }}>
+                <div style={{ fontSize: 20, marginBottom: 4 }}>{a.icon}</div>
+                <div style={{
+                  fontSize: 12, letterSpacing: 1,
+                  color: a.unlocked ? "var(--accent2)" : "var(--text)",
+                  textShadow: a.unlocked ? "var(--glow-accent)" : "none",
+                  marginBottom: 2,
+                }}>
+                  {a.label}
+                </div>
+                <div style={{ fontSize: 11, color: "var(--dim)", lineHeight: 1.4 }}>{a.desc}</div>
+                {a.unlocked && a.unlockedAt && (
+                  <div style={{ fontSize: 10, color: "var(--accent)", marginTop: 4, opacity: 0.7 }}>
+                    {new Date(a.unlockedAt).toLocaleDateString()}
+                  </div>
+                )}
+              </div>
+            ))}
+            {achievements.length === 0 && (
+              <div style={{ color: "var(--dim)", fontSize: 13, gridColumn: "1/-1" }}>
+                Loading achievements...
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
